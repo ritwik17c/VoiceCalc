@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f8fb">
+  <title>VoiceCalc — Voice Calculator with History</title>
+  <style>
+    :root{
+      --bg:#f4f7fb; --card:#ffffff; --text:#172033; --muted:#667085; --line:#dbe3ee;
+      --primary:#315ea8; --primary-soft:#eaf1fb; --good:#18794e; --danger:#b42318;
+      --shadow:0 8px 24px rgba(30,55,90,.08);
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}
+    button,input,select{font:inherit}
+    .app{max-width:1060px;margin:0 auto;padding:20px}
+    .topbar{display:flex;gap:16px;align-items:center;justify-content:space-between;margin-bottom:18px}
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:48px;height:48px;border-radius:16px;background:var(--primary);display:grid;place-items:center;color:white;font-size:24px;box-shadow:var(--shadow)}
+    h1{font-size:1.35rem;margin:0}.sub{color:var(--muted);font-size:.9rem;margin-top:3px}
+    .status{display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);font-size:.88rem}
+    .dot{width:9px;height:9px;border-radius:50%;background:#98a2b3}.dot.live{background:#12b76a;box-shadow:0 0 0 5px rgba(18,183,106,.12)}
+    .grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(320px,.9fr);gap:18px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:var(--shadow)}
+    .voice-panel{min-height:435px;display:flex;flex-direction:column}
+    .section-title{font-size:.95rem;font-weight:700;margin:0 0 12px}
+    .heard{padding:14px 15px;background:#f8fafc;border:1px solid var(--line);border-radius:14px;min-height:58px;color:var(--muted)}
+    .heard strong{color:var(--text)}
+    .resultbox{margin-top:14px;padding:20px;border-radius:18px;background:var(--primary-soft);border:1px solid #cddbf0}
+    .expression{font-size:1.05rem;line-height:1.55;word-break:break-word}
+    .answer{font-size:2.5rem;font-weight:800;margin-top:8px;letter-spacing:-.04em}
+    .category-line{margin-top:8px;color:var(--muted);font-size:.9rem}
+    .mic-wrap{display:grid;place-items:center;margin:22px 0 14px}
+    .mic{width:104px;height:104px;border:0;border-radius:50%;background:var(--primary);color:#fff;font-size:36px;cursor:pointer;box-shadow:0 14px 30px rgba(49,94,168,.25);transition:.18s transform,.18s box-shadow}
+    .mic:hover{transform:translateY(-2px)} .mic.listening{animation:pulse 1.25s infinite}
+    @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(49,94,168,.35)}70%{box-shadow:0 0 0 22px rgba(49,94,168,0)}100%{box-shadow:0 0 0 0 rgba(49,94,168,0)}}
+    .hint{text-align:center;color:var(--muted);font-size:.9rem;line-height:1.5}
+    .toggle-row{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:10px}
+    .switch{position:relative;width:44px;height:24px}.switch input{opacity:0;width:0;height:0}
+    .slider{position:absolute;inset:0;background:#cfd6df;border-radius:999px;cursor:pointer}.slider:before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:white;border-radius:50%;transition:.2s}
+    .switch input:checked + .slider{background:var(--primary)}.switch input:checked + .slider:before{transform:translateX(20px)}
+    .commands{margin-top:auto;border-top:1px solid var(--line);padding-top:14px}
+    .chips{display:flex;gap:8px;flex-wrap:wrap}.chip{border:1px solid var(--line);background:#fff;color:#475467;border-radius:999px;padding:7px 10px;font-size:.8rem}
+    .history-head{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+    .count{font-size:.8rem;color:var(--muted)}
+    .filters{display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:12px}
+    select,.text-input{width:100%;border:1px solid var(--line);background:white;border-radius:12px;padding:10px 12px;color:var(--text)}
+    .small-btn{border:1px solid var(--line);background:white;border-radius:12px;padding:9px 11px;cursor:pointer;color:#344054}
+    .small-btn.danger{color:var(--danger)}
+    .history{display:flex;flex-direction:column;gap:10px;max-height:640px;overflow:auto;padding-right:2px}
+    .entry{border:1px solid var(--line);border-radius:14px;padding:12px}
+    .entry-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+    .entry-expression{font-weight:650;line-height:1.35}.entry-result{font-size:1.3rem;font-weight:800;margin-top:4px}
+    .meta{color:var(--muted);font-size:.78rem;margin-top:6px;display:flex;gap:7px;flex-wrap:wrap}
+    .badge{background:var(--primary-soft);color:#244d8a;border-radius:999px;padding:3px 7px}
+    .entry-actions{display:flex;gap:6px}.icon-btn{border:0;background:transparent;cursor:pointer;color:#667085;padding:4px 6px;border-radius:8px}
+    .empty{text-align:center;color:var(--muted);padding:38px 12px}
+    .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#172033;color:white;padding:10px 14px;border-radius:12px;opacity:0;pointer-events:none;transition:.2s;z-index:50;max-width:90vw}
+    .toast.show{opacity:1}
+    .unsupported{padding:12px 14px;border-radius:12px;background:#fff4e5;color:#7a2e0e;border:1px solid #f6d8a8;margin-top:12px;display:none}
+    .footer-note{margin-top:14px;color:var(--muted);font-size:.78rem;line-height:1.45}
+    @media(max-width:800px){.grid{grid-template-columns:1fr}.app{padding:12px}.topbar{align-items:flex-start}.status{font-size:.78rem}.answer{font-size:2.1rem}}
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <div class="logo">🎙️</div>
+      <div>
+        <h1>VoiceCalc</h1>
+        <div class="sub">Speak → calculate → organise → remember</div>
+      </div>
+    </div>
+    <div class="status"><span id="statusDot" class="dot"></span><span id="statusText">Ready</span></div>
+  </div>
+
+  <div class="grid">
+    <section class="card voice-panel">
+      <h2 class="section-title">Voice calculation</h2>
+      <div id="heard" class="heard">Say something like: <strong>“Calculate 20 percent of 600.”</strong></div>
+
+      <div class="resultbox" aria-live="polite">
+        <div id="expression" class="expression">Your full calculation will appear here.</div>
+        <div id="answer" class="answer">—</div>
+        <div id="categoryLine" class="category-line">Category: General</div>
+      </div>
+
+      <div class="mic-wrap">
+        <button id="micBtn" class="mic" type="button" aria-label="Start voice calculator">🎙️</button>
+      </div>
+      <div id="micHint" class="hint">Click the microphone once and speak. No typing is needed.</div>
+
+      <div class="toggle-row">
+        <label class="switch">
+          <input id="continuousToggle" type="checkbox">
+          <span class="slider"></span>
+        </label>
+        <span class="hint">Keep listening after each command</span>
+      </div>
+
+      <div id="unsupported" class="unsupported">
+        Voice recognition is not available in this browser. For the working voice mode, open this page in current Chrome or Edge over HTTPS (for example, GitHub Pages).
+      </div>
+
+      <div class="commands">
+        <div class="section-title">Try these voice commands</div>
+        <div class="chips">
+          <span class="chip">“20 percent of 600”</span>
+          <span class="chip">“125 plus 86”</span>
+          <span class="chip">“840 divided by 7”</span>
+          <span class="chip">“put it in shopping category”</span>
+          <span class="chip">“show shopping category”</span>
+          <span class="chip">“delete last calculation”</span>
+        </div>
+      </div>
+    </section>
+
+    <aside class="card">
+      <div class="history-head">
+        <div>
+          <h2 class="section-title" style="margin-bottom:2px">History</h2>
+          <div id="count" class="count">0 calculations</div>
+        </div>
+        <button id="exportBtn" class="small-btn" type="button">Export</button>
+      </div>
+
+      <div class="filters">
+        <select id="categoryFilter" aria-label="Filter history by category">
+          <option value="__all__">All categories</option>
+        </select>
+        <button id="clearBtn" class="small-btn danger" type="button">Clear</button>
+      </div>
+
+      <div id="history" class="history"></div>
+      <div class="footer-note">
+        History is stored on this device. Each saved calculation includes the spoken request, displayed working, result, category, date and time.
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  const STORAGE_KEY = "voicecalc_history_v1";
+  const DEFAULT_CATEGORY = "General";
+  let history = loadHistory();
+  let lastId = history[0]?.id || null;
+  let recognition = null;
+  let listening = false;
+  let manualStop = false;
+
+  const els = {
+    micBtn: document.getElementById("micBtn"),
+    heard: document.getElementById("heard"),
+    expression: document.getElementById("expression"),
+    answer: document.getElementById("answer"),
+    categoryLine: document.getElementById("categoryLine"),
+    history: document.getElementById("history"),
+    count: document.getElementById("count"),
+    categoryFilter: document.getElementById("categoryFilter"),
+    clearBtn: document.getElementById("clearBtn"),
+    exportBtn: document.getElementById("exportBtn"),
+    statusText: document.getElementById("statusText"),
+    statusDot: document.getElementById("statusDot"),
+    unsupported: document.getElementById("unsupported"),
+    continuousToggle: document.getElementById("continuousToggle"),
+    toast: document.getElementById("toast")
+  };
+
+  function loadHistory() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); }
+    catch { return []; }
+  }
+  function persist() { localStorage.setItem(STORAGE_KEY, JSON.stringify(history)); }
+
+  function toast(msg) {
+    els.toast.textContent = msg;
+    els.toast.classList.add("show");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => els.toast.classList.remove("show"), 2200);
+  }
+
+  function formatNumber(n) {
+    if (!Number.isFinite(n)) return "Error";
+    if (Math.abs(n) >= 1e12 || (Math.abs(n) > 0 && Math.abs(n) < 1e-7)) return n.toExponential(8).replace(/\.?0+e/, "e");
+    return Number(n.toFixed(10)).toLocaleString("en-IN", {maximumFractionDigits:10});
+  }
+
+  const units = {
+    zero:0, one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9,
+    ten:10, eleven:11, twelve:12, thirteen:13, fourteen:14, fifteen:15, sixteen:16, seventeen:17, eighteen:18, nineteen:19
+  };
+  const tens = {twenty:20, thirty:30, forty:40, fifty:50, sixty:60, seventy:70, eighty:80, ninety:90};
+  const scales = {hundred:100, thousand:1000, lakh:100000, lac:100000, million:1000000, crore:10000000, billion:1000000000};
+
+  function wordsToNumbers(text) {
+    const tokens = text.toLowerCase().replace(/-/g," ").split(/\s+/);
+    const out = [];
+    let current = 0, total = 0, active = false, decimal = null;
+
+    function flush() {
+      if (active) {
+        let value = total + current;
+        if (decimal !== null) value += Number("0." + decimal);
+        out.push(String(value));
+      }
+      current = 0; total = 0; active = false; decimal = null;
+    }
+
+    for (let i=0;i<tokens.length;i++) {
+      const w = tokens[i].replace(/[?,]/g,"");
+      if (w in units) {
+        active = true;
+        if (decimal !== null) decimal += String(units[w]);
+        else current += units[w];
+      } else if (w in tens) {
+        active = true;
+        if (decimal !== null) decimal += String(tens[w] / 10);
+        else current += tens[w];
+      } else if (w === "and" && active) {
+        continue;
+      } else if (w === "point" && active) {
+        decimal = "";
+      } else if (w === "hundred" && active) {
+        current = (current || 1) * 100;
+      } else if (w in scales && w !== "hundred") {
+        active = true;
+        const scale = scales[w];
+        total += (current || 1) * scale;
+        current = 0;
+      } else if (/^\d+(\.\d+)?$/.test(w)) {
+        flush(); out.push(w);
+      } else {
+        flush(); out.push(tokens[i]);
+      }
+    }
+    flush();
+    return out.join(" ");
+  }
+
+  function normalizeSpeech(raw) {
+    let s = raw.toLowerCase().trim();
+    s = s.replace(/[×]/g," times ").replace(/[÷]/g," divided by ");
+    s = wordsToNumbers(s);
+    s = s.replace(/\bcalculate\b|\bwhat is\b|\bwhat's\b|\bplease\b|\banswer\b/g," ");
+    s = s.replace(/\s+/g," ").trim();
+    return s;
+  }
+
+  function parseCalculation(raw) {
+    const s = normalizeSpeech(raw);
+    let m;
+
+    // Percentage of
+    m = s.match(/^(-?\d+(?:\.\d+)?)\s*(?:percent|percentage|%)\s+of\s+(-?\d+(?:\.\d+)?)$/);
+    if (m) {
+      const p = Number(m[1]), base = Number(m[2]), result = p / 100 * base;
+      return {result, display:`${formatNumber(p)}% of ${formatNumber(base)} = (${formatNumber(p)} ÷ 100) × ${formatNumber(base)} = ${formatNumber(result)}`};
+    }
+
+    // What percent is A of B
+    m = s.match(/^(-?\d+(?:\.\d+)?)\s+is\s+what\s+percent\s+of\s+(-?\d+(?:\.\d+)?)$/);
+    if (m) {
+      const a=Number(m[1]), b=Number(m[2]); if (b===0) throw new Error("Cannot divide by zero.");
+      const result=a/b*100;
+      return {result, display:`(${formatNumber(a)} ÷ ${formatNumber(b)}) × 100 = ${formatNumber(result)}%`};
+    }
+
+    // Percent increase/decrease
+    m = s.match(/^increase\s+(-?\d+(?:\.\d+)?)\s+by\s+(-?\d+(?:\.\d+)?)\s*(?:percent|%)$/);
+    if (m) {
+      const base=Number(m[1]), p=Number(m[2]), delta=base*p/100, result=base+delta;
+      return {result, display:`${formatNumber(base)} + (${formatNumber(p)} ÷ 100 × ${formatNumber(base)}) = ${formatNumber(result)}`};
+    }
+    m = s.match(/^decrease\s+(-?\d+(?:\.\d+)?)\s+by\s+(-?\d+(?:\.\d+)?)\s*(?:percent|%)$/);
+    if (m) {
+      const base=Number(m[1]), p=Number(m[2]), delta=base*p/100, result=base-delta;
+      return {result, display:`${formatNumber(base)} − (${formatNumber(p)} ÷ 100 × ${formatNumber(base)}) = ${formatNumber(result)}`};
+    }
+
+    // Square / cube / roots
+    m = s.match(/^(?:square root of|sqrt)\s+(-?\d+(?:\.\d+)?)$/);
+    if (m) {
+      const a=Number(m[1]); if (a<0) throw new Error("Square root of a negative number is not a real number.");
+      const result=Math.sqrt(a); return {result, display:`√${formatNumber(a)} = ${formatNumber(result)}`};
+    }
+    m = s.match(/^square of\s+(-?\d+(?:\.\d+)?)$/);
+    if (m) { const a=Number(m[1]), result=a*a; return {result, display:`${formatNumber(a)}² = ${formatNumber(result)}`}; }
+    m = s.match(/^cube of\s+(-?\d+(?:\.\d+)?)$/);
+    if (m) { const a=Number(m[1]), result=a*a*a; return {result, display:`${formatNumber(a)}³ = ${formatNumber(result)}`}; }
+
+    // "divide 840 by 7", "subtract 20 from 80", etc.
+    m = s.match(/^divide\s+(-?\d+(?:\.\d+)?)\s+by\s+(-?\d+(?:\.\d+)?)$/);
+    if (m) { const a=Number(m[1]), b=Number(m[2]); if(!b) throw new Error("Cannot divide by zero."); const result=a/b; return {result,display:`${formatNumber(a)} ÷ ${formatNumber(b)} = ${formatNumber(result)}`}; }
+    m = s.match(/^multiply\s+(-?\d+(?:\.\d+)?)\s+by\s+(-?\d+(?:\.\d+)?)$/);
+    if (m) { const a=Number(m[1]), b=Number(m[2]), result=a*b; return {result,display:`${formatNumber(a)} × ${formatNumber(b)} = ${formatNumber(result)}`}; }
+    m = s.match(/^add\s+(-?\d+(?:\.\d+)?)\s+(?:and|to)\s+(-?\d+(?:\.\d+)?)$/);
+    if (m) { const a=Number(m[1]), b=Number(m[2]), result=a+b; return {result,display:`${formatNumber(a)} + ${formatNumber(b)} = ${formatNumber(result)}`}; }
+    m = s.match(/^subtract\s+(-?\d+(?:\.\d+)?)\s+from\s+(-?\d+(?:\.\d+)?)$/);
+    if (m) { const a=Number(m[1]), b=Number(m[2]), result=b-a; return {result,display:`${formatNumber(b)} − ${formatNumber(a)} = ${formatNumber(result)}`}; }
+
+    // Binary natural-language expression
+    m = s.match(/^(-?\d+(?:\.\d+)?)\s+(plus|add|added to|minus|less|times|multiplied by|into|divided by|over|modulo|mod)\s+(-?\d+(?:\.\d+)?)$/);
+    if (m) {
+      const a=Number(m[1]), op=m[2], b=Number(m[3]); let result, symbol;
+      if (["plus","add","added to"].includes(op)){result=a+b;symbol="+";}
+      else if (["minus","less"].includes(op)){result=a-b;symbol="−";}
+      else if (["times","multiplied by","into"].includes(op)){result=a*b;symbol="×";}
+      else if (["divided by","over"].includes(op)){if(!b)throw new Error("Cannot divide by zero.");result=a/b;symbol="÷";}
+      else {if(!b)throw new Error("Cannot divide by zero.");result=a%b;symbol="mod";}
+      return {result,display:`${formatNumber(a)} ${symbol} ${formatNumber(b)} = ${formatNumber(result)}`};
+    }
+
+    // Compact spoken arithmetic with multiple operators: "10 plus 20 times 3"
+    let expr = s
+      .replace(/\bmultiplied by\b|\btimes\b|\binto\b/g,"*")
+      .replace(/\bdivided by\b|\bover\b/g,"/")
+      .replace(/\bplus\b|\badd\b/g,"+")
+      .replace(/\bminus\b|\bless\b/g,"-")
+      .replace(/\bmodulo\b|\bmod\b/g,"%");
+    if (/^[\d\s.+\-*/%()]+$/.test(expr) && /[+\-*/%]/.test(expr)) {
+      // eslint-disable-next-line no-new-func
+      const result = Function(`"use strict"; return (${expr})`)();
+      if (!Number.isFinite(result)) throw new Error("That calculation cannot be completed.");
+      const pretty = expr.replace(/\*/g,"×").replace(/\//g,"÷");
+      return {result,display:`${pretty.replace(/\s+/g," ")} = ${formatNumber(result)}`};
+    }
+
+    throw new Error("I could not understand that calculation.");
+  }
+
+  function titleCase(s) {
+    return s.trim().replace(/\s+/g," ").replace(/\b\w/g,c=>c.toUpperCase());
+  }
+
+  function handleVoice(raw) {
+    const spoken = raw.trim();
+    els.heard.innerHTML = `Heard: <strong>${escapeHtml(spoken)}</strong>`;
+    const lower = spoken.toLowerCase().trim();
+
+    let m = lower.match(/^(?:put|save|move)\s+(?:it|this|that)\s+(?:in|under|to)\s+(?:the\s+)?(.+?)\s+category$/);
+    if (!m) m = lower.match(/^(?:categorize|categorise)\s+(?:it|this|that)\s+as\s+(.+)$/);
+    if (m) {
+      if (!lastId) return speakFeedback("There is no recent calculation to categorise.");
+      const cat = titleCase(m[1].replace(/\bcategory\b/g,"").trim()) || DEFAULT_CATEGORY;
+      const item = history.find(x=>x.id===lastId);
+      if (item) {
+        item.category=cat; persist(); render(); showCurrent(item);
+        speakFeedback(`Saved in ${cat} category.`);
+      }
+      return;
+    }
+
+    m = lower.match(/^show\s+(?:the\s+)?(.+?)\s+category$/);
+    if (m) {
+      const cat = findCategory(m[1]);
+      if (cat) { els.categoryFilter.value=cat; renderHistory(); speakFeedback(`Showing ${cat} category.`); }
+      else speakFeedback("I could not find that category.");
+      return;
+    }
+
+    if (/^(show\s+)?all\s+(history|calculations|categories)$/.test(lower) || lower==="show history") {
+      els.categoryFilter.value="__all__"; renderHistory(); speakFeedback("Showing all history."); return;
+    }
+
+    if (/^(delete|remove)\s+(the\s+)?last\s+(calculation|entry|result)$/.test(lower)) {
+      if (!history.length) return speakFeedback("History is already empty.");
+      history.shift(); lastId=history[0]?.id||null; persist(); render();
+      if (history[0]) showCurrent(history[0]); else resetCurrent();
+      speakFeedback("Last calculation deleted."); return;
+    }
+
+    if (/^(clear|delete)\s+(all\s+)?history$/.test(lower)) {
+      if (confirm("Clear all VoiceCalc history on this device?")) {
+        history=[];lastId=null;persist();render();resetCurrent();speakFeedback("History cleared.");
+      }
+      return;
+    }
+
+    if (/^(repeat|say)\s+(the\s+)?(result|answer)$/.test(lower)) {
+      const item=history.find(x=>x.id===lastId);
+      if (item) speakFeedback(`The answer is ${formatNumber(item.result)}.`);
+      else speakFeedback("There is no result to repeat.");
+      return;
+    }
+
+    try {
+      const calc = parseCalculation(spoken);
+      const now = new Date();
+      const item = {
+        id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())+Math.random()),
+        spoken,
+        display: calc.display,
+        result: calc.result,
+        category: DEFAULT_CATEGORY,
+        timestamp: now.toISOString()
+      };
+      history.unshift(item); lastId=item.id; persist(); render(); showCurrent(item);
+      speakFeedback(`The answer is ${formatNumber(calc.result)}.`);
+    } catch (err) {
+      els.expression.textContent = err.message;
+      els.answer.textContent = "—";
+      els.categoryLine.textContent = "Please try speaking the calculation another way.";
+      speakFeedback(err.message);
+    }
+  }
+
+  function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+
+  function speakFeedback(text) {
+    toast(text);
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.rate = 1.0; u.lang = "en-IN";
+      window.speechSynthesis.speak(u);
+    }
+  }
+
+  function showCurrent(item) {
+    els.expression.textContent = item.display;
+    els.answer.textContent = formatNumber(item.result);
+    els.categoryLine.textContent = `Category: ${item.category}`;
+  }
+  function resetCurrent() {
+    els.expression.textContent="Your full calculation will appear here.";
+    els.answer.textContent="—";
+    els.categoryLine.textContent=`Category: ${DEFAULT_CATEGORY}`;
+  }
+
+  function findCategory(q) {
+    const clean=q.trim().toLowerCase();
+    return [...new Set(history.map(x=>x.category))].find(c=>c.toLowerCase()===clean) || null;
+  }
+
+  function render() { renderCategories(); renderHistory(); }
+  function renderCategories() {
+    const selected=els.categoryFilter.value;
+    const cats=[...new Set(history.map(x=>x.category))].sort((a,b)=>a.localeCompare(b));
+    els.categoryFilter.innerHTML='<option value="__all__">All categories</option>'+cats.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+    if ([...els.categoryFilter.options].some(o=>o.value===selected)) els.categoryFilter.value=selected;
+  }
+  function renderHistory() {
+    const filter=els.categoryFilter.value;
+    const list=filter==="__all__"?history:history.filter(x=>x.category===filter);
+    els.count.textContent=`${list.length} calculation${list.length===1?"":"s"}`;
+    if (!list.length) {
+      els.history.innerHTML='<div class="empty">No calculations here yet.<br>Speak your first calculation.</div>'; return;
+    }
+    els.history.innerHTML=list.map(item=>{
+      const d=new Date(item.timestamp);
+      const when=d.toLocaleString("en-IN",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"});
+      return `<article class="entry">
+        <div class="entry-top">
+          <div>
+            <div class="entry-expression">${escapeHtml(item.display)}</div>
+            <div class="entry-result">${escapeHtml(formatNumber(item.result))}</div>
+          </div>
+          <div class="entry-actions">
+            <button class="icon-btn recat" data-id="${item.id}" title="Change category">🏷️</button>
+            <button class="icon-btn del" data-id="${item.id}" title="Delete">🗑️</button>
+          </div>
+        </div>
+        <div class="meta"><span class="badge">${escapeHtml(item.category)}</span><span>${escapeHtml(when)}</span></div>
+        <div class="meta">Voice: “${escapeHtml(item.spoken)}”</div>
+      </article>`;
+    }).join("");
+    els.history.querySelectorAll(".del").forEach(btn=>btn.addEventListener("click",()=>deleteById(btn.dataset.id)));
+    els.history.querySelectorAll(".recat").forEach(btn=>btn.addEventListener("click",()=>recatById(btn.dataset.id)));
+  }
+
+  function deleteById(id) {
+    const item=history.find(x=>x.id===id); if(!item)return;
+    if (!confirm("Delete this calculation from history?")) return;
+    history=history.filter(x=>x.id!==id);
+    if(lastId===id) lastId=history[0]?.id||null;
+    persist();render(); if(lastId)showCurrent(history.find(x=>x.id===lastId)); else resetCurrent();
+  }
+
+  function recatById(id) {
+    const item=history.find(x=>x.id===id); if(!item)return;
+    const cat=prompt("Category name:",item.category);
+    if(cat===null)return;
+    item.category=titleCase(cat)||DEFAULT_CATEGORY;persist();render();if(lastId===id)showCurrent(item);
+  }
+
+  function exportHistory() {
+    if(!history.length){toast("Nothing to export yet.");return;}
+    const rows=[["Date/Time","Category","Voice request","Calculation","Result"]];
+    for(const x of history){
+      rows.push([new Date(x.timestamp).toLocaleString("en-IN"),x.category,x.spoken,x.display,formatNumber(x.result)]);
+    }
+    const csv=rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n");
+    const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"});
+    const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="VoiceCalc-history.csv";a.click();URL.revokeObjectURL(a.href);
+  }
+
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (SpeechRecognition) {
+    recognition = new SpeechRecognition();
+    recognition.lang = "en-IN";
+    recognition.interimResults = true;
+    recognition.continuous = false;
+
+    recognition.onstart = () => {
+      listening=true; els.micBtn.classList.add("listening"); els.statusDot.classList.add("live"); els.statusText.textContent="Listening…"; els.micBtn.textContent="⏹";
+      els.heard.textContent="Listening…";
+    };
+    recognition.onresult = e => {
+      let interim="", final="";
+      for(let i=e.resultIndex;i<e.results.length;i++){
+        const t=e.results[i][0].transcript;
+        if(e.results[i].isFinal)final+=t;else interim+=t;
+      }
+      els.heard.innerHTML=`Heard: <strong>${escapeHtml(final||interim)}</strong>`;
+      if(final.trim()) handleVoice(final.trim());
+    };
+    recognition.onerror = e => {
+      if(e.error!=="aborted"&&e.error!=="no-speech")toast(`Microphone: ${e.error}`);
+    };
+    recognition.onend = () => {
+      listening=false; els.micBtn.classList.remove("listening"); els.statusDot.classList.remove("live"); els.statusText.textContent="Ready"; els.micBtn.textContent="🎙️";
+      if(els.continuousToggle.checked && !manualStop) setTimeout(()=>{try{recognition.start()}catch{}},500);
+    };
+  } else {
+    els.unsupported.style.display="block"; els.micBtn.disabled=true; els.statusText.textContent="Voice unavailable";
+  }
+
+  els.micBtn.addEventListener("click",()=>{
+    if(!recognition)return;
+    if(listening){manualStop=true;recognition.stop();}
+    else{manualStop=false;try{recognition.start()}catch{}}
+  });
+  els.continuousToggle.addEventListener("change",()=>{if(!els.continuousToggle.checked)manualStop=true;});
+  els.categoryFilter.addEventListener("change",renderHistory);
+  els.clearBtn.addEventListener("click",()=>{
+    if(!history.length)return;
+    if(confirm("Clear all VoiceCalc history on this device?")){history=[];lastId=null;persist();render();resetCurrent();}
+  });
+  els.exportBtn.addEventListener("click",exportHistory);
+
+  render();
+  if(history[0])showCurrent(history[0]);
+})();
+</script>
+</body>
+</html>
